@@ -4563,9 +4563,9 @@ func TestMountSymlink(t *testing.T) {
 	}
 }
 
-// TestTmpfsNrInodes tests that the nr_inodes option of a tmpfs mount in the
-// spec sets the inode limit of that mount.
-func TestTmpfsNrInodes(t *testing.T) {
+// TestTmpfsLimits tests that the nr_inodes and nr_blocks options of a tmpfs
+// mount in the spec set the limits of that mount.
+func TestTmpfsLimits(t *testing.T) {
 	for name, conf := range configs(t, false /* noOverlay */) {
 		t.Run(name, func(t *testing.T) {
 			spec, _ := sleepSpecConf(t)
@@ -4573,7 +4573,7 @@ func TestTmpfsNrInodes(t *testing.T) {
 			spec.Mounts = append(spec.Mounts, specs.Mount{
 				Destination: dir,
 				Type:        "tmpfs",
-				Options:     []string{"nr_inodes=1234"},
+				Options:     []string{"nr_inodes=1234", "nr_blocks=5678"},
 			})
 			_, bundleDir, cleanup, err := testutil.SetupContainer(spec, conf)
 			if err != nil {
@@ -4588,12 +4588,12 @@ func TestTmpfsNrInodes(t *testing.T) {
 			if err := cont.Start(conf); err != nil {
 				t.Fatalf("error starting container: %v", err)
 			}
-			out, err := executeCombinedOutput(conf, cont, nil, "/usr/bin/stat", "-f", "-c", "%c", dir)
+			out, err := executeCombinedOutput(conf, cont, nil, "/usr/bin/stat", "-f", "-c", "%c %b", dir)
 			if err != nil {
 				t.Fatalf("stat failed: %v, output: %s", err, out)
 			}
-			if got, want := strings.TrimSpace(string(out)), "1234"; got != want {
-				t.Errorf("tmpfs inode limit got: %s, want: %s", got, want)
+			if got, want := strings.TrimSpace(string(out)), "1234 5678"; got != want {
+				t.Errorf("tmpfs inode and block limits got: %s, want: %s", got, want)
 			}
 		})
 	}
