@@ -1349,6 +1349,36 @@ func TestValidateSpecForContainerTmpfsOptions(t *testing.T) {
 			wantErr: true,
 		},
 		{
+			name:    "two nr_inodes reordered",
+			old:     newSpec("nr_inodes=4", "nr_inodes=8"),
+			new:     newSpec("nr_inodes=8", "nr_inodes=4"),
+			wantErr: true,
+		},
+		{
+			// The last nr_inodes changes and the last size does not.
+			name:    "two nr_inodes reordered before size",
+			old:     newSpec("nr_inodes=4", "nr_inodes=8", "size=4k"),
+			new:     newSpec("nr_inodes=8", "nr_inodes=4", "size=4k"),
+			wantErr: true,
+		},
+		{
+			name:    "two modes reordered",
+			old:     newSpec("mode=700", "mode=755"),
+			new:     newSpec("mode=755", "mode=700"),
+			wantErr: true,
+		},
+		{
+			name: "nr_inodes and size reordered",
+			old:  newSpec("nr_inodes=4", "size=4k", "nr_inodes=8"),
+			new:  newSpec("size=4k", "nr_inodes=4", "nr_inodes=8"),
+		},
+		{
+			// Options that are not passed to tmpfs have no effect in any order.
+			name: "two unknown options reordered",
+			old:  newSpec("unknown=1", "unknown=2", "size=4k"),
+			new:  newSpec("unknown=2", "unknown=1", "size=4k"),
+		},
+		{
 			name: "other options reordered",
 			old:  newSpec("mode=700", "size=4k", "uid=1", "nr_blocks=2"),
 			new:  newSpec("uid=1", "size=4k", "nr_blocks=2", "mode=700"),

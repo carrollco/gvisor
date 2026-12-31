@@ -47,11 +47,10 @@ func cloneMount(mnt specs.Mount) specs.Mount {
 	copy(cloneMnt.Options, mnt.Options)
 	sort.Strings(cloneMnt.Options)
 	if mnt.Type == "tmpfs" {
-		// Sorting loses which of size and nr_blocks came last, and that one sets
-		// the size limit. Keep it as an extra entry so that it is compared too.
-		if opt := tmpfsSizeOption(mnt.Options); opt != "" {
-			cloneMnt.Options = append(cloneMnt.Options, opt)
-		}
+		// Sorting loses which of several values for the same option came last,
+		// and that one takes effect. Add the effective options so that they are
+		// compared too.
+		cloneMnt.Options = append(cloneMnt.Options, tmpfsEffectiveOptions(mnt.Options)...)
 	}
 	cloneMnt.UIDMappings = make([]specs.LinuxIDMapping, len(mnt.UIDMappings))
 	copy(cloneMnt.UIDMappings, mnt.UIDMappings)
@@ -60,16 +59,32 @@ func cloneMount(mnt specs.Mount) specs.Mount {
 	return cloneMnt
 }
 
-// tmpfsSizeOption returns the option that sets the size limit of a tmpfs mount
-// with the given options: the last size or nr_blocks. It returns "" if there is
-// none.
-func tmpfsSizeOption(opts []string) string {
+// TmpfsAllowedData lists the mount options that are passed to tmpfs as data.
+var TmpfsAllowedData = []string{"mode", "size", "uid", "gid", "huge", "nr_inodes", "nr_blocks"}
+
+// tmpfsEffectiveOptions returns the tmpfs data options that take effect on a
+// tmpfs mount with the given options, sorted. When an option is repeated, the
+// last one is used. size and nr_blocks set the same limit, so they count as one
+// option. Options that are not passed to tmpfs are left out.
+func tmpfsEffectiveOptions(opts []string) []string {
+	var effective []string
+	seen := make(map[string]struct{})
 	for _, opt := range slices.Backward(opts) {
-		if key, _, _ := strings.Cut(opt, "="); key == "size" || key == "nr_blocks" {
-			return opt
+		key, _, _ := strings.Cut(opt, "=")
+		if !slices.Contains(TmpfsAllowedData, key) {
+			continue
 		}
+		if key == "nr_blocks" {
+			key = "size"
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		effective = append(effective, opt)
 	}
-	return ""
+	sort.Strings(effective)
+	return effective
 }
 
 // validateMounts validates the mounts in the checkpoint and restore spec.
