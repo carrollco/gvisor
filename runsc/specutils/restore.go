@@ -46,11 +46,30 @@ func cloneMount(mnt specs.Mount) specs.Mount {
 	cloneMnt.Options = make([]string, len(mnt.Options))
 	copy(cloneMnt.Options, mnt.Options)
 	sort.Strings(cloneMnt.Options)
+	if mnt.Type == "tmpfs" {
+		// Sorting loses which of size and nr_blocks came last, and that one sets
+		// the size limit. Keep it as an extra entry so that it is compared too.
+		if opt := tmpfsSizeOption(mnt.Options); opt != "" {
+			cloneMnt.Options = append(cloneMnt.Options, opt)
+		}
+	}
 	cloneMnt.UIDMappings = make([]specs.LinuxIDMapping, len(mnt.UIDMappings))
 	copy(cloneMnt.UIDMappings, mnt.UIDMappings)
 	cloneMnt.GIDMappings = make([]specs.LinuxIDMapping, len(mnt.GIDMappings))
 	copy(cloneMnt.GIDMappings, mnt.GIDMappings)
 	return cloneMnt
+}
+
+// tmpfsSizeOption returns the option that sets the size limit of a tmpfs mount
+// with the given options: the last size or nr_blocks. It returns "" if there is
+// none.
+func tmpfsSizeOption(opts []string) string {
+	for _, opt := range slices.Backward(opts) {
+		if key, _, _ := strings.Cut(opt, "="); key == "size" || key == "nr_blocks" {
+			return opt
+		}
+	}
+	return ""
 }
 
 // validateMounts validates the mounts in the checkpoint and restore spec.

@@ -303,7 +303,7 @@ func (fstype FilesystemType) GetFilesystem(ctx context.Context, vfsObj *vfs.Virt
 				}
 				printedSize = (maxSizeInPages*uint64(hostarch.PageSize) + 1023) / 1024
 			} else {
-				maxSizeInPages = math.MaxInt64
+				maxSizeInPages = math.MaxInt64 >> hostarch.PageShift
 				printedSize = 0
 			}
 			printedOptsMap[optSize] = fmt.Sprintf("size=%vk", printedSize)
@@ -323,7 +323,7 @@ func (fstype FilesystemType) GetFilesystem(ctx context.Context, vfsObj *vfs.Virt
 			maxSizeInPages = maxBlocks
 			if maxBlocks == 0 {
 				// Like size=0, nr_blocks=0 means no limit.
-				maxSizeInPages = math.MaxInt64
+				maxSizeInPages = math.MaxInt64 >> hostarch.PageShift
 			}
 
 		case optNrInodes:

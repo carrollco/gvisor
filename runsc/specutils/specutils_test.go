@@ -1314,6 +1314,60 @@ func TestProcessIdentity(t *testing.T) {
 	}
 }
 
+func TestValidateSpecForContainerTmpfsOptions(t *testing.T) {
+	newSpec := func(opts ...string) *specs.Spec {
+		return &specs.Spec{
+			Process: &specs.Process{
+				Args: []string{"/bin/true"},
+				Cwd:  "/",
+			},
+			Mounts: []specs.Mount{{Type: "tmpfs", Destination: "/tmp", Options: opts}},
+		}
+	}
+
+	for _, tc := range []struct {
+		name     string
+		old, new *specs.Spec
+		wantErr  bool
+	}{
+		{
+			name: "same",
+			old:  newSpec("size=4k", "nr_blocks=2"),
+			new:  newSpec("size=4k", "nr_blocks=2"),
+		},
+		{
+			// The last of size and nr_blocks sets the limit.
+			name:    "size and nr_blocks reordered",
+			old:     newSpec("size=4k", "nr_blocks=2"),
+			new:     newSpec("nr_blocks=2", "size=4k"),
+			wantErr: true,
+		},
+		{
+			name:    "two sizes reordered",
+			old:     newSpec("size=4k", "size=8k"),
+			new:     newSpec("size=8k", "size=4k"),
+			wantErr: true,
+		},
+		{
+			name: "other options reordered",
+			old:  newSpec("mode=700", "size=4k", "uid=1", "nr_blocks=2"),
+			new:  newSpec("uid=1", "size=4k", "nr_blocks=2", "mode=700"),
+		},
+		{
+			name: "no size reordered",
+			old:  newSpec("mode=700", "uid=1"),
+			new:  newSpec("uid=1", "mode=700"),
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := validateSpecForContainer(tc.old, tc.new, "test")
+			if gotErr := err != nil; gotErr != tc.wantErr {
+				t.Errorf("validateSpecForContainer() = %v, wantErr: %t", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestValidateSpecForContainerOOMScoreAdj(t *testing.T) {
 	newSpec := func(oomScoreAdj *int, noNewPrivileges bool) *specs.Spec {
 		return &specs.Spec{

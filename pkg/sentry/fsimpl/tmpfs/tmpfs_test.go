@@ -263,9 +263,15 @@ func TestMountOptions(t *testing.T) {
 			wantErr:    false,
 		},
 		{
+			name:       "size 0 is no limit",
+			opts:       "size=0",
+			wantBlocks: math.MaxInt64 >> hostarch.PageShift,
+			wantErr:    false,
+		},
+		{
 			name:       "nr_blocks 0 is no limit",
 			opts:       "nr_blocks=0",
-			wantBlocks: math.MaxInt64,
+			wantBlocks: math.MaxInt64 >> hostarch.PageShift,
 			wantErr:    false,
 		},
 		{
